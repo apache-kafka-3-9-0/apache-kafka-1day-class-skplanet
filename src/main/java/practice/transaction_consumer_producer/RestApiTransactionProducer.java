@@ -16,6 +16,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import java.util.UUID;
 
 // 실습 요구사항
 // - rest api로 페이로드 전달 받아서 토픽으로 전송
@@ -23,16 +24,18 @@ import java.util.Properties;
 
 public class RestApiTransactionProducer {
     private final static Logger logger = LoggerFactory.getLogger(RestApiTransactionProducer.class);
-    private final static String TOPIC_NAME = "";
-    private final static String BOOTSTRAP_SERVERS = "";
+    private final static String TOPIC_NAME = "web";
+    private final static String BOOTSTRAP_SERVERS = "my-kafka:9092";
 
     public static void main(String[] args) throws Exception {
         Properties configs = new Properties();
         configs.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP_SERVERS);
         configs.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
         configs.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
+        configs.put(ProducerConfig.TRANSACTIONAL_ID_CONFIG, UUID.randomUUID().toString());
 
         KafkaProducer<String, String> producer = new KafkaProducer<>(configs);
+        producer.initTransactions();
 
         // REST API EXAMPLE
         // $ curl -X POST http://localhost:8999/produce -d "hello kafka"
@@ -70,7 +73,11 @@ public class RestApiTransactionProducer {
         }
 
         private void processMessage(String body) {
-
+            producer.beginTransaction();
+            ProducerRecord<String, String> record = new ProducerRecord<>(TOPIC_NAME, body);
+            producer.send(record);
+            producer.commitTransaction();
+            producer.flush();
         }
     }
 }
